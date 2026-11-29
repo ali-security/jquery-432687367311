@@ -60,6 +60,102 @@ module( "ajax", {
 		}
 	});
 
+	ajaxTest( "jQuery.ajax() - execute js for crossOrigin when dataType option is provided", 3, {
+		create: function( options ) {
+			options.crossDomain = true;
+			options.dataType = "script";
+			return jQuery.ajax( url("data/script.php?header=ecma"), options );
+		},
+		success: function() {
+			ok( true, "success" );
+		},
+		complete: function() {
+			ok( true, "complete" );
+		}
+	});
+
+	ajaxTest( "jQuery.ajax() - do not execute js (crossOrigin)", 2, {
+		create: function( options ) {
+			options.crossDomain = true;
+			return jQuery.ajax( url("data/script.php"), options );
+		},
+		success: function() {
+			ok( true, "success" );
+		},
+		fail: function() {
+			if ( jQuery.support.cors === false ) {
+				ok( true, "fail" );
+			}
+		},
+		complete: function() {
+			ok( true, "complete" );
+		}
+	});
+
+	jQuery.each( {
+		"script": "text/javascript",
+		"ecma": "application/ecmascript"
+	}, function( header, contentType ) {
+		ajaxTest( "jQuery.ajax() - do not execute js (crossOrigin, " + contentType + ")", 2, {
+			create: function( options ) {
+				options.crossDomain = true;
+				return jQuery.ajax( url("data/script.php?header=" + header), options );
+			},
+			success: function( data ) {
+				ok( /Script executed correctly/.test( data ), "script returned as text, not executed" );
+			},
+			fail: function() {
+				if ( jQuery.support.cors === false ) {
+					ok( true, "fail" );
+				}
+			},
+			complete: function() {
+				ok( true, "complete" );
+			}
+		});
+	});
+
+	test( "jQuery.ajax() - do not execute js (crossOrigin detected from the url)", 4, function() {
+		var loc = document.location,
+			settings;
+
+		jQuery.ajax( loc.protocol + "//example.invalid:" + ( loc.port || 80 ) + "/script.js", {
+			beforeSend: function( _, s ) {
+				settings = s;
+				return false;
+			}
+		});
+		ok( settings.crossDomain, "cross-domain request is detected" );
+		strictEqual( settings.contents.script, false, "script auto-detection is disabled for cross-domain requests" );
+		ok( jQuery.ajaxSettings.contents.script instanceof RegExp, "global script contents setting is left untouched" );
+
+		jQuery.ajax( "data/script.php", {
+			beforeSend: function( _, s ) {
+				settings = s;
+				return false;
+			}
+		});
+		ok( settings.contents.script instanceof RegExp, "script auto-detection is kept for same-domain requests" );
+	});
+
+	testIframeWithCallback( "jQuery.ajax() - do not execute js (crossOrigin) - bundled jQuery 1.9.1 (src/sizzle/test/jquery.js)", "ajax/crossOriginBundled.html", function( result ) {
+		expect( 3 );
+
+		strictEqual( result.version, "1.9.1", "src/sizzle/test/jquery.js is jQuery 1.9.1" );
+		deepEqual( result.executed, [ "crossOrigin dataType script", "same-domain text/javascript" ],
+			"1.9.1: only the explicit script dataType and the same-domain request executed js" );
+		if ( result.cors === false ) {
+			ok( true, "1.9.1: no CORS support, cross-domain requests without dataType can't complete" );
+		} else {
+			deepEqual( result.statuses, [
+				"crossOrigin text/javascript: success",
+				"crossOrigin application/ecmascript: success",
+				"crossOrigin dataType script: success",
+				"same-domain text/javascript: success"
+			], "1.9.1: all requests succeeded" );
+		}
+	});
+
 	ajaxTest( "jQuery.ajax() - success callbacks (late binding)", 8, {
 		setup: addGlobalEvents("ajaxStart ajaxStop ajaxSend ajaxComplete ajaxSuccess"),
 		url: url("data/name.html"),

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+	<title>Bundled jQuery copy: cross-domain jQuery.ajax doesn't execute scripts without dataType (CVE-2015-9251)</title>
+	<script src="../../../src/sizzle/test/jquery.js"></script>
+	<script>
+		window.sizzleTestjQuery = jQuery.noConflict( true );
+	</script>
+</head>
+<body>
+	<script>
+		(function( $ ) {
+			var current,
+				outcome = {
+					version: $.fn.jquery,
+					cors: $.support.cors,
+					executed: [],
+					statuses: []
+				},
+				// data/script.php answers with `ok( true, "Script executed correctly." );`
+				requests = [
+					[ "crossOrigin text/javascript", { crossDomain: true, data: { header: "script" } } ],
+					[ "crossOrigin application/ecmascript", { crossDomain: true, data: { header: "ecma" } } ],
+					[ "crossOrigin dataType script", { crossDomain: true, dataType: "script", data: { header: "script" } } ],
+
+					// Control: the same response on a same-domain request is still
+					// executed, proving the payload is live in this browser.
+					[ "same-domain text/javascript", { data: { header: "script" } } ]
+				];
+
+			// Record which request (if any) got its response executed
+			window.ok = function() {
+				outcome.executed.push( current );
+			};
+
+			function next( index ) {
+				if ( index === requests.length ) {
+					window.parent.iframeCallback( outcome );
+					return;
+				}
+				current = requests[ index ][ 0 ];
+				$.ajax( "../script.php", $.extend( { cache: false }, requests[ index ][ 1 ] ) )
+					.always(function() {
+						outcome.statuses.push( current + ": " + arguments[ 1 ] );
+						next( index + 1 );
+					});
+			}
+
+			next( 0 );
+		})( window.sizzleTestjQuery );
+	</script>
+</body>
+</html>
